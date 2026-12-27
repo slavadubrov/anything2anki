@@ -1,8 +1,8 @@
 """Command-line interface for anything2anki."""
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 from .constants import DEFAULT_MODEL
 from .prompts import AVAILABLE_PRESETS

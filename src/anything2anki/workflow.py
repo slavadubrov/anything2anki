@@ -394,6 +394,23 @@ def generate_anki_cards(
     """
     # Validate input file
     validate_input_file(file_path)
+    source = Path(file_path)
+    deck_path = Path(output_path)
+    preview = deck_path.with_suffix(".md")
+
+    def overlaps(a: Path, b: Path) -> bool:
+        return a.resolve() == b.resolve() or (
+            a.exists() and b.exists() and a.samefile(b)
+        )
+
+    if overlaps(source, deck_path):
+        raise ValueError("The deck would overwrite the input")
+    report_path = output_path
+    if overlaps(source, preview) or overlaps(deck_path, preview):
+        preview = deck_path.with_suffix(".preview.md")
+        if overlaps(source, preview) or overlaps(deck_path, preview):
+            raise ValueError("Choose a different preview destination")
+        report_path = str(preview)
 
     # Read input file
     text_content = read_input_file(file_path)
@@ -416,7 +433,7 @@ def generate_anki_cards(
 
     # If preview-only, generate the markdown now and return without reflection
     if preview_only:
-        md_path = generate_md_report(qa_pairs, output_path)
+        md_path = generate_md_report(qa_pairs, report_path)
         print(f"\nPreview report saved to: {md_path}")
         return
 
@@ -438,7 +455,7 @@ def generate_anki_cards(
         print(f"Improved to {len(qa_pairs)} Q&A pairs")
 
     # Generate markdown report
-    md_path = generate_md_report(qa_pairs, output_path)
+    md_path = generate_md_report(qa_pairs, report_path)
 
     # Build Anki deck
     _, deck = build_anki_deck(qa_pairs)
