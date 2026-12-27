@@ -650,3 +650,24 @@ class TestGenerateAnkiCardsIntegration:
         mock_md_report.assert_called_once()
         mock_build_deck.assert_not_called()
         mock_write_pkg.assert_not_called()
+
+
+@pytest.mark.parametrize("preview_only", [True, False])
+def test_markdown_input_survives(tmp_path, preview_only):
+    source = tmp_path / "input.md"
+    source.write_bytes(b"source")
+    pairs = [Flashcard(question="Q", answer="A")]
+    with (
+        patch("anything2anki.workflow.ai.Client"),
+        patch("anything2anki.workflow.generate_qa_pairs", return_value=pairs),
+        patch("anything2anki.workflow.write_anki_package"),
+    ):
+        generate_anki_cards(
+            str(source),
+            "topic",
+            str(tmp_path / "input.apkg"),
+            preview_only=preview_only,
+            max_reflections=0,
+        )
+    assert source.read_bytes() == b"source"
+    assert (tmp_path / "input.preview.md").is_file()

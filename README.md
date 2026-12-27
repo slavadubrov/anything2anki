@@ -1,5 +1,14 @@
 # Anything2Anki
 
+![Make flashcards from a document. Source text, generate and review, export.](docs/workflow.svg)
+
+With [uv](https://docs.astral.sh/uv/) and Make, run these commands from the repository root. Python 3.14 is the default. For `input.md`, the default preview is `input.preview.md` so the source stays intact.
+
+```sh
+make setup
+uv run --locked python -m anything2anki --help
+```
+
 Generate Anki decks from plain text using an LLM (via the `aisuite` SDK). The tool reads a local text/Markdown file, asks a language model to extract clear Q&A pairs, and builds a `.apkg` file you can import into Anki. The generation is implemented as a workflow with Schema-Guided Reasoning (SGR): generation → reflection (judge evaluation) → improvement.
 
 - LLM provider: `aisuite` (OpenAI enabled by default)
