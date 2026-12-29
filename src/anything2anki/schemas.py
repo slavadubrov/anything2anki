@@ -1,133 +1,29 @@
-"""Pydantic models describing the Anything2Anki data structures."""
+"""What the three model calls must return. The prompts contain these schemas."""
 
-import json
-from typing import Iterable, Sequence
+from typing import Annotated
 
-from pydantic import (
-    BaseModel,
-    Field,
-    RootModel,
-    ValidationError,
-    field_validator,
-    model_validator,
-)
+from pydantic import BaseModel, Field, RootModel, StringConstraints
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class Flashcard(BaseModel):
     """Structured representation of a single flashcard."""
 
-    question: str = Field(..., description="The prompt the learner should answer")
-    answer: str = Field(..., description="The canonical answer for the prompt")
-
-    @field_validator("question", "answer", mode="before")
-    @classmethod
-    def _ensure_trimmed(cls, value: str) -> str:
-        if isinstance(value, str):
-            value = value.strip()
-        if not value:
-            raise ValueError("Value must be a non-empty string")
-        return value
+    question: Text = Field(description="The prompt the learner should answer")
+    answer: Text = Field(description="The canonical answer for the prompt")
 
 
 class FlashcardList(RootModel[list[Flashcard]]):
-    """Root model used to request/validate a list of flashcards."""
+    """A list of flashcards."""
 
-    root: list[Flashcard]
-
-    @model_validator(mode="after")
-    def _ensure_non_empty(cls, values: "FlashcardList") -> "FlashcardList":
-        if not values.root:
-            raise ValueError("At least one flashcard must be provided")
-        return values
-
-    def __iter__(self):  # pragma: no cover - behaviour provided for convenience
-        return iter(self.root)
-
-    def __len__(self):  # pragma: no cover
-        return len(self.root)
-
-    def to_dicts(self) -> list[dict[str, str]]:
-        """Return the flashcards as primitive dictionaries."""
-
-        return [card.model_dump() for card in self.root]
+    root: list[Flashcard] = Field(min_length=1)
 
 
-class FlashcardFeedback(BaseModel):
-    """Structured feedback returned by the reflection step."""
+class Feedback(BaseModel):
+    """The review of a set of flashcards. An empty list means: nothing to report."""
 
-    strengths: list[str] = Field(
-        ..., description="Positive aspects of the flashcards", min_length=1
-    )
-    weaknesses: list[str] = Field(
-        ..., description="Issues that need to be addressed", min_length=1
-    )
-    recommendations: list[str] = Field(
-        ..., description="Actionable suggestions", min_length=1
-    )
-    overall_quality: str = Field(
-        ..., description="Summary judgement of the flashcard set"
-    )
-
-    @field_validator("strengths", "weaknesses", "recommendations")
-    @classmethod
-    def _validate_non_empty_items(cls, values: Sequence[str]) -> Sequence[str]:
-        cleaned: list[str] = []
-        for item in values:
-            item = item.strip()
-            if item:
-                cleaned.append(item)
-        if not cleaned:
-            raise ValueError("List must contain at least one non-empty item")
-        return cleaned
-
-    @field_validator("overall_quality", mode="before")
-    @classmethod
-    def _trim_quality(cls, value: str) -> str:
-        if isinstance(value, str):
-            value = value.strip()
-        if not value:
-            raise ValueError("overall_quality must be a non-empty string")
-        return value
-
-
-def dump_json_schema(model: type[BaseModel]) -> str:
-    """Return the JSON schema for a Pydantic model formatted for prompting."""
-
-    return json.dumps(model.model_json_schema(), indent=2, ensure_ascii=False)
-
-
-def ensure_flashcards_serializable(
-    cards: Iterable[Flashcard],
-) -> list[dict[str, str]]:
-    """Normalize flashcards into serialisable dictionaries for prompts.
-
-    Accepts only validated Flashcard models.
-    """
-
-    return [card.model_dump() for card in cards]
-
-
-def ensure_feedback_serializable(feedback: FlashcardFeedback) -> dict[str, object]:
-    """Normalise feedback structures for prompt rendering.
-
-    Accepts only validated FlashcardFeedback models.
-    """
-
-    return feedback.model_dump()
-
-
-class FlashcardValidationError(ValueError):
-    """Wrap pydantic validation errors to simplify upstream handling."""
-
-    @classmethod
-    def from_validation_error(cls, err: ValidationError) -> "FlashcardValidationError":
-        return cls(str(err))
-
-
-# JSON schema strings for prompting (defined alongside models)
-FLASHCARD_SCHEMA = json.dumps(
-    FlashcardList.model_json_schema(), indent=2, ensure_ascii=False
-)
-FEEDBACK_SCHEMA = json.dumps(
-    FlashcardFeedback.model_json_schema(), indent=2, ensure_ascii=False
-)
+    strengths: list[Text] = Field(description="Positive aspects of the flashcards")
+    weaknesses: list[Text] = Field(description="Issues that need to be addressed")
+    recommendations: list[Text] = Field(description="Actionable suggestions")
+    overall_quality: Text = Field(description="Summary judgement of the flashcard set")
