@@ -7,6 +7,7 @@ name = "anything2anki"
 version = "0.2.0"
 description = "Turn a text or Markdown file into an Anki deck: a model writes the cards, reviews them and rewrites them"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
 dependencies = [
     "aisuite[openai]>=0.1.12",
