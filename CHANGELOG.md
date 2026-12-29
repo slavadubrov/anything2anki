@@ -2,7 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased — 2025-11-02
+## 0.2.0 — 2026-12-29
+
+### Changed
+
+- The default model is `openai:gpt-6-luna`. OpenAI has switched off `gpt-5-mini`.
+- A review may find nothing. Then the loop ends. Before, an empty list stopped the run with an error.
+- If a review fails, the deck gets the cards from before it. Before, all cards were lost.
+- Each deck has the name of its file and its own id. Before, all files went into one deck, "Generated Deck".
+- `.env` is read from the current folder and its parents, by the command and not on import.
+- An unknown preset in the Python function is an error. Before, it was replaced by `general`.
+
+### Fixed
+
+- `<`, `>` and `&` in a card, for example `vector<int>`, and line breaks now show in Anki.
+- The preset now also reaches the rewrite when you call the functions one by one.
+- A missing output folder is created before the first model call.
+
+## 0.1.0 — 2025-11-02
 
 ### Added
 

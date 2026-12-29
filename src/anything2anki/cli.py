@@ -1,87 +1,68 @@
-"""Command-line interface for anything2anki."""
+"""The command anything2anki."""
 
 import argparse
 import sys
 from pathlib import Path
 
-from .constants import DEFAULT_MODEL
-from .prompts import AVAILABLE_PRESETS
-from .workflow import generate_anki_cards
+from dotenv import find_dotenv, load_dotenv
+
+from .prompts import PRESETS
+from .workflow import DEFAULT_MODEL, ModelError, generate_anki_cards
 
 
-def main():
-    """Main CLI entry point."""
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate Anki cards from text files using AI"
+        prog="anything2anki",
+        description="Turn a text or Markdown file into an Anki deck.",
+    )
+    parser.add_argument("file", type=Path, help="text or Markdown file in UTF-8")
+    parser.add_argument("goal", help='what you want to learn, e.g. "what LoRA trains"')
+    parser.add_argument(
+        "-o", "--output", type=Path, help="deck to write (default: FILE.apkg)"
     )
     parser.add_argument(
-        "file_path",
-        type=str,
-        help="Path to the input text file",
-    )
-    parser.add_argument(
-        "learning_description",
-        type=str,
-        help="Description of what to learn from the file",
-    )
-    parser.add_argument(
-        "--output",
-        "-o",
-        type=str,
-        default=None,
-        help="Output path for the .apkg file (default: <input_filename>.apkg)",
-    )
-    parser.add_argument(
-        "--model",
         "-m",
-        type=str,
+        "--model",
         default=DEFAULT_MODEL,
-        help=f'AI model to use (default: "{DEFAULT_MODEL}")',
+        help="provider:model for all calls (default: %(default)s)",
     )
     parser.add_argument(
-        "--preview-only",
-        action="store_true",
-        help="Only generate the Markdown preview report; skip creating the .apkg deck",
+        "--preset",
+        default="general",
+        choices=list(PRESETS),
+        help="kind of question to ask (default: %(default)s)",
     )
     parser.add_argument(
         "--max-reflections",
         type=int,
         default=1,
-        help="Maximum number of reflection-improvement cycles (default: 1)",
+        metavar="N",
+        help="highest number of reviews, two calls each (default: %(default)s)",
     )
     parser.add_argument(
-        "--preset",
-        type=str,
-        default="general",
-        choices=list(AVAILABLE_PRESETS),
-        help=(
-            "Prompt specialization preset. Choices: "
-            + ", ".join(AVAILABLE_PRESETS)
-            + ". Default: general"
-        ),
+        "--preview-only",
+        action="store_true",
+        help="write only the Markdown preview, with the first draft and no review",
     )
+    return parser
 
-    args = parser.parse_args()
 
-    # Generate output path if not provided
-    if args.output is None:
-        input_path = Path(args.file_path)
-        args.output = str(input_path.with_suffix(".apkg"))
-
-    # Run workflow
+def main() -> None:
+    args = build_parser().parse_args()
+    load_dotenv(find_dotenv(usecwd=True))
     try:
         generate_anki_cards(
-            file_path=args.file_path,
-            learning_description=args.learning_description,
-            output_path=args.output,
+            file_path=args.file,
+            learning_description=args.goal,
+            output_path=args.output or args.file.with_suffix(".apkg"),
             model=args.model,
             preview_only=args.preview_only,
             max_reflections=args.max_reflections,
             prompt_preset=args.preset,
         )
-    except Exception as e:
-        print(f"Error: {e}", file=sys.stderr)
-        sys.exit(1)
+    except (OSError, ValueError, ModelError) as error:
+        print(f"Error: {error}", file=sys.stderr)
+        raise SystemExit(1) from error
 
 
 if __name__ == "__main__":
